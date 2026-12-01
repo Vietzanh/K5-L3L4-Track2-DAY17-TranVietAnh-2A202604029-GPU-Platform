@@ -70,7 +70,7 @@ Không làm bonus.
 - **Policy queue** (650e6ba): ước lượng λ từ số đã phục vụ + mức tăng hàng đợi, xả backlog trong horizon ≥ một cold start, scale-down theo cửa sổ ≥ một cold start. Kiểm thêm 160 tổ hợp seed/cold ngoài seed công khai: luôn rẻ hơn policy CPU.
 - **S3: một T4 dedicated, ρ = 0.5, scale theo lịch ca** vì cold start pod GPU ~90 s → λ·T_cold = 108,000 ảnh đến trong lúc chờ; không thể chỉ autoscale phản ứng.
 
-**Con số bảo vệ trong vấn đáp — T_cold = 0.32 s** ([s1.json](../../results/s1.json), tag gpu-preprocess): bench đo thời gian từ lúc gọi `prepare_for_inference` đến khi batch inference đầu tiên xong trên GPU, đơn vị giây. Nó chỉ gồm chuyển trọng số lên GPU + chọn kernel lần đầu; cold start pod thật còn kéo image, khởi động container, tải trọng số (S3 ước 90 s). Nếu bật `torch.compile` nó sẽ tăng mạnh (biên dịch); với `workers2` nó tăng lên 0.65 s vì phải spawn worker DataLoader trước batch đầu. Trong S2, T_cold dùng làm thời gian worker mới "Running nhưng chưa Ready" của autoscaler.
+**Con số bảo vệ trong vấn đáp — T_cold = 0.32 s** ([s1.json](../../results/s1.json), tag gpu-preprocess): `lab/s1/bench.py` đo bằng giây từ lúc dựng model + nạp trọng số từ checkpoint, qua `prepare_for_inference` (chuyển lên GPU, fp16), lấy batch đầu tiên từ loader, đến khi batch inference đầu tiên xong trên GPU. Nó chỉ gồm phần trong process; cold start pod thật còn kéo image, khởi động container, tải trọng số (S3 ước 90 s). Nếu bật `torch.compile` nó sẽ tăng mạnh (biên dịch); với `workers2` nó tăng lên 0.65 s vì phải spawn worker DataLoader trước batch đầu. Trong S2, T_cold dùng làm thời gian worker mới "Running nhưng chưa Ready" của autoscaler.
 
 ## 5. Khó khăn và cách xử lý
 
