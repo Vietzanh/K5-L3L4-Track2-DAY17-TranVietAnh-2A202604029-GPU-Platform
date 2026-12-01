@@ -4,8 +4,8 @@
 
 - Họ và tên: Trần Việt Anh
 - MSSV: 2A202604029
-- Lớp: _(điền)_
-- Email: _(điền)_
+- Lớp: L3L4-Track2
+- Email: 26ai.anhtv2@vinuni.edu.vn
 - Link repo bài nộp: https://github.com/Vietzanh/K5-L3L4-Track2-DAY17-TranVietAnh-2A202604029-GPU-Platform
 - Ngày học Day17 theo lịch lớp: 01/12/2026
 - Môi trường S1: Google Colab, **Tesla T4** (sm_75, 16 GB), driver 580.82.07, CUDA 13.0, cuDNN 9.28, PyTorch 2.14.1+cu130, 2 vCPU — [env.json](../../results/env.json)
