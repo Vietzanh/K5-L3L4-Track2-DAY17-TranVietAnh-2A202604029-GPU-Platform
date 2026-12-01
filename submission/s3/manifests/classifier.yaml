@@ -1,0 +1,65 @@
+# Tier quan trọng nhất: classifier ResNet-18 trên T4 (dedicated, 1 GPU/pod).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-classifier
+  namespace: logix-sort
+  labels: {app: parcel-classifier, tier: gpu}
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}   # pod cũ phục vụ đến khi pod mới Ready
+  selector:
+    matchLabels: {app: parcel-classifier}
+  template:
+    metadata:
+      labels: {app: parcel-classifier, tier: gpu}
+    spec:
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-tesla-t4
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: server
+          image: registry.logix.example/parcel-classifier:1.4.0   # build có sm_75, torch cu130
+          args: ["--batch-max=32", "--batch-wait-ms=20", "--fp16", "--gpu-preprocess"]
+          ports:
+            - {name: grpc, containerPort: 8500}
+            - {name: http, containerPort: 8080}
+          resources:
+            requests: {cpu: "2", memory: 4Gi, nvidia.com/gpu: 1}
+            limits: {cpu: "4", memory: 6Gi, nvidia.com/gpu: 1}
+          startupProbe:          # tải trọng số + warm-up kernel fp16 có thể mất ~60 s ở lần đầu
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:        # /ready chỉ trả 200 sau khi model đã load lên GPU VÀ chạy xong 1 batch warm-up
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: parcel-classifier
+  namespace: logix-sort
+spec:
+  selector: {app: parcel-classifier}
+  ports:
+    - {name: grpc, port: 8500, targetPort: grpc}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: parcel-classifier
+  namespace: logix-sort
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: parcel-classifier}

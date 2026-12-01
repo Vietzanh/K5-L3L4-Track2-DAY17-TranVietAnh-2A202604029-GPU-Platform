@@ -1,0 +1,47 @@
+# Tier ingest: CPU-bound (decode JPEG, crop) → scale theo CPU là hợp lý ở tầng này.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-ingest
+  namespace: logix-sort
+  labels: {app: parcel-ingest, tier: cpu}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: parcel-ingest}
+  template:
+    metadata:
+      labels: {app: parcel-ingest, tier: cpu}
+    spec:
+      containers:
+        - name: ingest
+          image: registry.logix.example/parcel-ingest:1.4.0
+          env:
+            - {name: DECODE_PROCESSES, value: "4"}   # S2: hiệu suất 73% ở 4 process, 45% ở 8
+            - {name: CLASSIFIER_ADDR, value: "parcel-classifier.logix-sort:8500"}
+          ports:
+            - {name: http, containerPort: 8080}
+          resources:
+            requests: {cpu: "4", memory: 2Gi}
+            limits: {cpu: "4", memory: 3Gi}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: parcel-ingest
+  namespace: logix-sort
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: parcel-ingest}
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 60}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
