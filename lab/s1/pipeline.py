@@ -79,9 +79,9 @@ def train_one_epoch(model, opt, loader, device) -> list[float]:
 
 
 def prepare_for_inference(model, device):
-    return model.to(device).eval()
+    return model.to(device).eval().half()
 
 
 @torch.no_grad()
 def infer_step(model, x):
-    return model(x)
+    return model(x.half())
